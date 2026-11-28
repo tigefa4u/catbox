@@ -52,6 +52,27 @@ test('rejects SVG roots with a missing or incorrect namespace', () => {
   assert.equal(detectText('<svg xmlns="urn:other"/>'), null);
 });
 
+test('detects a deeply nested SVG inside the sniff window', () => {
+  const depth = 20000;
+  const xml = `<svg xmlns="${ns}">` + '<g>'.repeat(depth) + '</g>'.repeat(depth) + '</svg>';
+  assert.equal(detectText(xml), 'svg');
+});
+
+test('accepts a DOCTYPE prolog and an unused entity declaration', () => {
+  assert.equal(detectText(`<!DOCTYPE svg><svg xmlns="${ns}"/>`), 'svg');
+  assert.equal(
+    detectText(
+      `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" ` +
+        `[<!ENTITY unused "x">]><svg xmlns="${ns}"/>`,
+    ),
+    'svg',
+  );
+});
+
+test('rejects an SVG that uses a custom entity', () => {
+  assert.equal(detectText(`<!DOCTYPE svg [<!ENTITY used "x">]><svg xmlns="${ns}">&used;</svg>`), null);
+});
+
 test('upload keys have a dot before the extension and are servable', () => {
   for (const format of SUPPORTED_FORMATS) {
     const key = buildImageKey('abcdefghijk', format);

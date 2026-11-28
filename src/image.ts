@@ -51,6 +51,10 @@ export function buildImageKey(id: string, format: ImageFormat): string {
 export const SUPPORTED_FORMATS_LABEL = 'PNG, JPEG, GIF, WebP, AVIF or SVG';
 
 const PNG_SCAN_LENGTH = 4096;
+/** Bytes of the head that are parsed to resolve an SVG root. */
+const SVG_SCAN_LENGTH = 4096;
+/** Slice size that lets parsing stop as soon as the SVG root start tag resolved. */
+const SVG_ROOT_SLICE = 512;
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const JPEG_FRAME_MARKERS = new Set([
   0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7,
@@ -170,16 +174,34 @@ export function detectImageFormat(head: Uint8Array): ImageFormat | null {
   }
 
   // --- SVG: resolve the document root, not a descendant or a declaration in isolation ---
+  // Saxes finds a missing default namespace by walking the whole open-element stack
+  // for every element, so parsing the full body costs O(depth²): 273 KiB of nested
+  // tags took 13 s and 1 MiB took ~270 s. Sniff only a fixed window, and for a
+  // window-sized document stop as soon as the root start tag is in: well-formedness
+  // of the tail was already waived, so only the root's namespace matters.
+  const svgWindow = head.subarray(0, SVG_SCAN_LENGTH);
+  const truncated = head.length > SVG_SCAN_LENGTH;
   try {
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(head);
+    // A truncated window can end mid-codepoint, so only strict-decode a whole document.
+    const text = new TextDecoder('utf-8', { fatal: !truncated, ignoreBOM: false }).decode(svgWindow);
     if (!text.trimStart().startsWith('<')) return null;
 
     let rootIsSvg: boolean | undefined;
     // Saxes checks XML syntax and namespaces without resolving external resources.
+    // It knows only the predefined entities, so no XXE and no expansion surface: a
+    // DOCTYPE prolog is harmless and must keep parsing.
     const parser = new SaxesParser({ xmlns: true });
     parser.on('opentag', (tag) => {
       rootIsSvg ??= tag.local === 'svg' && tag.uri === SVG_NAMESPACE;
     });
+
+    if (truncated) {
+      for (let index = 0; index < text.length && rootIsSvg === undefined; index += SVG_ROOT_SLICE) {
+        parser.write(text.slice(index, index + SVG_ROOT_SLICE));
+      }
+      return rootIsSvg ? 'svg' : null;
+    }
+
     parser.write(text).close();
     return rootIsSvg ? 'svg' : null;
   } catch {
