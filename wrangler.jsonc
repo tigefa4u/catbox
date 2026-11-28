@@ -47,6 +47,17 @@
         "limit": 120,
         "period": 60
       }
+    },
+    // Throttles image reads that reach the Worker. Cached hits never get here,
+    // so a page of already-seen images does not count; this protects the R2
+    // Class B budget from cold-key scraping.
+    {
+      "name": "READ_RATE_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 1200,
+        "period": 60
+      }
     }
   ]
 }

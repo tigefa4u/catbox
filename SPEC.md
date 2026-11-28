@@ -60,6 +60,7 @@ Browser (public/js/app.js)  CLI (cli/catbox)
 - Canonical key with no object: `200` and the bundled logo, `Cache-Control:
   public, max-age=300`, `X-Robots-Tag: noindex`.
 - Anything else: `404` plain text.
+- Over the read limit: `429` plain text with `Retry-After: 60`.
 
 ### `GET /`
 
@@ -101,15 +102,20 @@ immutable.
 6. **Headers.** `nosniff` and `Referrer-Policy: no-referrer` everywhere; HTML CSP
    as above; `Cross-Origin-Resource-Policy: cross-origin` on images so third
    parties can embed them.
-7. **Rate limiting** precedes parsing on `POST /upload` only. It is a per-IP,
-   per-location throttle, not a quota or billing cap.
+7. **Rate limiting** precedes the work it guards: `UPLOAD_RATE_LIMITER` (120/min)
+   runs before parsing and R2 writes on `POST /upload`, `READ_RATE_LIMITER`
+   (1200/min) before the R2 lookup on `GET /:filename`. Both key on
+   `cf-connecting-ip`, are per location, and are throttles rather than quotas.
+   Cache-answered reads never run the Worker and are not counted. A throwing
+   binding fails open for reads and closed (500) for uploads.
 8. **Escaping.** All HTML output is escaped server-side or written via
    `textContent`; copy formats escape `& < > " '` (HTML) and `\ [ ]` (Markdown).
 9. **CORS** is `*` on `/upload` by design: the API is public and cookie-free.
 
 Known trade-offs: an SVG whose root start tag does not fit in the first 4 KiB is
-rejected; WebP/AVIF are recognised by signature only; `GET /:filename` is not
-rate limited (edge cache absorbs hits); storage has no TTL.
+rejected; WebP/AVIF are recognised by signature only; the read limit counts only
+Worker-invoked reads, so a cold-key scrape is throttled per location while a
+warm page is free; storage has no TTL.
 
 ## Non-goals
 

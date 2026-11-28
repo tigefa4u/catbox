@@ -56,8 +56,12 @@ that must stay in place.
   keep `Content-Security-Policy: default-src 'none'; sandbox` and
   `Cross-Origin-Resource-Policy: cross-origin` — the sandbox is what keeps an
   uploaded SVG inert when opened directly.
-- **Upload rate limiting is first.** `UPLOAD_RATE_LIMITER` is checked before
-  parsing and before any R2 call, keyed on `cf-connecting-ip`.
+- **Rate limiting is first, per route.** `UPLOAD_RATE_LIMITER` runs before
+  parsing and before any R2 call; `READ_RATE_LIMITER` runs before the R2 lookup.
+  Both key on `cf-connecting-ip`. Reads fail open if the binding throws (image
+  delivery wins), uploads fail closed. Cached reads bypass the Worker entirely,
+  so the read limit only sees cold keys — do not lower it as if it covered all
+  views.
 - **Escape on output.** Server HTML goes through `escapeHtml()` /
   `escapeMarkdownLabel()` from `src/format.ts`. Client DOM is written with
   `textContent` and attributes; there is no `innerHTML` in this repository, keep

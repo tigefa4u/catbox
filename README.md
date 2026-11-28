@@ -59,7 +59,7 @@ The Worker is configured in [`wrangler.jsonc`](./wrangler.jsonc), which binds th
 
 ### Rate limits and Cloudflare free-tier capacity
 
-Catbox's `UPLOAD_RATE_LIMITER` applies only to `POST /upload`, before multipart parsing and R2 writes. It allows approximately **120 attempts per minute per client IP per Cloudflare location**. Clients behind the same IP share a bucket at that location, and requests without `CF-Connecting-IP` share a fallback bucket. Rejections return `429` with `Retry-After: 60`. The browser and CLI each start at most one upload every 550 ms per instance (about 109 per minute); separate tabs or processes do not coordinate. This is an abuse throttle, not a global quota or a billing cap. See [Workers Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
+Catbox applies two approximate limiters, each per client IP per Cloudflare location and each checked before the work it guards: `UPLOAD_RATE_LIMITER` allows **120 upload attempts per minute** before multipart parsing and R2 writes, and `READ_RATE_LIMITER` allows **1200 image reads per minute** before the R2 lookup. Reads that Workers Cache answers never run the Worker, so repeated views of an already-served image do not count. Clients behind the same IP share a bucket at that location, and requests without `CF-Connecting-IP` share a fallback bucket. Rejections return `429` with `Retry-After: 60`. If a limiter binding throws, reads fail open and uploads fail closed. Neither limit is a global quota or a billing cap. The browser and CLI each start at most one upload every 550 ms per instance (about 109 per minute); separate tabs or processes do not coordinate. See [Workers Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
 
 | Layer | Free allowance or limit | What it means for Catbox |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Successful API requests return **201 Created** with a JSON response:
 
 The service checks the file contents to identify its image format, regardless of the filename or browser-supplied MIME type. Uploads larger than 10 MiB are rejected.
 
-Upload attempts are subject to an approximate limit of 120 per minute per client IP and Cloudflare location; rejected attempts receive **429 Too Many Requests** with a `Retry-After` header. See [Rate limits and Cloudflare free-tier capacity](#rate-limits-and-cloudflare-free-tier-capacity) for the separate platform quotas. The browser queue uploads one file per request with two requests in flight, and retries rate-limited or failed requests automatically. Non-multipart requests receive **415 Unsupported Media Type**, and malformed multipart bodies receive **400 Bad Request**.
+Upload attempts are subject to an approximate limit of 120 per minute per client IP and Cloudflare location, and image reads that miss the cache to 1200 per minute; rejected attempts receive **429 Too Many Requests** with a `Retry-After` header. See [Rate limits and Cloudflare free-tier capacity](#rate-limits-and-cloudflare-free-tier-capacity) for the separate platform quotas. The browser queue uploads one file per request with two requests in flight, and retries rate-limited or failed requests automatically. Non-multipart requests receive **415 Unsupported Media Type**, and malformed multipart bodies receive **400 Bad Request**.
 
 ## Routes
 

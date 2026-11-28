@@ -13,9 +13,10 @@ change.
 - [ ] **Decide and document CORS.** `/upload` is `Access-Control-Allow-Origin: *`
   so any site can spend a visitor's rate-limit budget. Recorded as intended in
   `SPEC.md`; narrow `origin` only if a private deployment needs it.
-- [ ] **Rate limit `GET /:filename`** if traffic shows cold-key scraping: only
-  cache misses reach R2, but every hit still consumes the daily request budget.
-  A WAF rule is cheaper than Worker code.
+- [x] **Rate limit `GET /:filename`**: `READ_RATE_LIMITER`, 1200/min per IP,
+  checked before the R2 lookup and failing open. Cached reads never reach the
+  Worker, so only cold keys count; a WAF rule is still cheaper for a zone-wide
+  ceiling.
 - [ ] **Harden the theme cookie**: add `Secure`, add the `__Host-` prefix where
   the domain allows it, and drop the `document.cookie` write in favour of the
   existing `/?theme=` link so the cookie can become `HttpOnly`.

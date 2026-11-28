@@ -409,6 +409,28 @@ app.post('/upload', async (c) => {
 app.get('/:filename', async (c) => {
   const filename = c.req.param('filename');
 
+  // A cold key reaches R2, so anonymous reads are throttled per client to keep
+  // scraping from burning the Class B budget. Cached images never run this code,
+  // so repeated views cost nothing. The binding is approximate and per
+  // location, and must not take image delivery down: fail open if it throws.
+  try {
+    const { success } = await c.env.READ_RATE_LIMITER.limit({
+      key: c.req.header('cf-connecting-ip') ?? 'unknown',
+    });
+    if (!success) {
+      c.header('Retry-After', '60');
+      console.warn(JSON.stringify({ message: 'read rate limited' }));
+      return c.text('Too many requests. Please try again shortly.', 429);
+    }
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        message: 'read rate limiter failed',
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
+
   // Accept the exact old key so URLs issued by the broken uploader still work.
   const canonical = IMAGE_KEY_PATTERN.test(filename);
   if (!canonical && !RETRY_IMAGE_KEY_PATTERN.test(filename) && !LEGACY_DOTLESS_IMAGE_KEY_PATTERN.test(filename)) {
