@@ -257,6 +257,58 @@ ${preconnect}${vendorStylesheets}${vendorStylesheets ? '\n' : ''}${initScript}
 `;
 }
 
+/** Options for {@link renderViewer}. */
+export interface ViewerOptions {
+  /** Validated image key, used for the image URL and the page title. */
+  filename: string;
+}
+
+/**
+ * Render the full-screen image viewer. The page is intentionally theme-free:
+ * the dark canvas keeps the uploaded image the only thing on screen.
+ */
+export function renderViewer({ filename }: ViewerOptions): string {
+  const safeName = escapeHtml(filename);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>${safeName} — ${SITE_NAME}</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/viewer.css">
+</head>
+<body>
+  <header class="cb-viewer-bar">
+    <a class="cb-viewer-btn" href="/" aria-label="Back to Catbox" title="Back to Catbox">
+      <svg class="cb-viewer-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 3 3 11h2.5v9h5v-6h3v6h5v-9H21z"/>
+      </svg>
+    </a>
+    <p class="cb-viewer-name">${safeName}</p>
+    <a class="cb-viewer-btn" href="/${safeName}" target="_blank" rel="noopener noreferrer">Original</a>
+  </header>
+
+  <main class="cb-viewer-stage" id="cb-viewer-stage">
+    <img class="cb-viewer-image" id="cb-viewer-image" src="/${safeName}" alt="${safeName}" draggable="false">
+  </main>
+
+  <footer class="cb-viewer-controls">
+    <button type="button" class="cb-viewer-btn" data-zoom-out aria-label="Zoom out">−</button>
+    <button type="button" class="cb-viewer-btn cb-viewer-zoom" data-zoom-reset aria-label="Reset zoom">100%</button>
+    <button type="button" class="cb-viewer-btn" data-zoom-in aria-label="Zoom in">+</button>
+  </footer>
+
+  <p class="cb-viewer-hint" id="cb-viewer-hint">Pinch or double-tap to zoom</p>
+
+  <script src="/js/viewer.js" defer></script>
+</body>
+</html>
+`;
+}
+
 /** Render the minimal HTML page shown after a no-JavaScript upload. */
 export function renderUploadResult(
   url: string,
@@ -265,6 +317,7 @@ export function renderUploadResult(
   themeMode: ThemeMode,
 ): string {
   const safeUrl = escapeHtml(url);
+  const viewerUrl = `/view${new URL(url).pathname}`;
   const formats = buildCopyFormats(url, name);
   // The result page is themed too, so it has to load the theme's vendor
   // stylesheets exactly like renderHome does. Without them the Bootstrap
@@ -305,7 +358,7 @@ export function renderUploadResult(
         <div class="cb-copy-static-list">
 ${rows}
         </div>
-        <p><a class="cb-btn" href="/">Upload another</a></p>
+        <p><a class="cb-btn" href="${escapeHtml(viewerUrl)}">Open full view</a> <a class="cb-btn" href="/">Upload another</a></p>
       </section>
     </main>
   </div>

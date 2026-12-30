@@ -5,11 +5,10 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, UPLOAD_FIELD_NAME } from './constan
 import {
   FORMAT_MIME_TYPES,
   IMAGE_KEY_PATTERN,
-  RETRY_IMAGE_KEY_PATTERN,
-  LEGACY_DOTLESS_IMAGE_KEY_PATTERN,
   SUPPORTED_FORMATS_LABEL,
   buildImageKey,
   detectImageFormat,
+  isValidImageKey,
 } from './image';
 import {
   AUTO_LIGHT_THEME,
@@ -18,7 +17,7 @@ import {
   isThemeId,
   type ThemeMode,
 } from './themes';
-import { renderHome, renderUploadResult } from './ui';
+import { renderHome, renderUploadResult, renderViewer } from './ui';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -403,11 +402,51 @@ app.post('/upload', async (c) => {
   }
 });
 
+/**
+ * Render the HTML response for the full-screen viewer. The viewer does not
+ * touch R2: it loads the image through `/:filename`, so a missing canonical
+ * key still shows the bundled fallback logo.
+ */
+function serveViewer(c: Context<{ Bindings: Env }>, filename: string): Response {
+  if (!isValidImageKey(filename)) {
+    return c.text('Not found', 404);
+  }
+
+  return new Response(renderViewer({ filename }), {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      // The viewer depends only on the immutable key in the URL.
+      'Cache-Control': 'public, max-age=3600',
+      'X-Robots-Tag': 'noindex',
+      'Content-Security-Policy': [
+        "default-src 'self'",
+        "style-src 'self'",
+        "script-src 'self'",
+        "img-src 'self'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join('; '),
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Viewer Endpoint: GET /view/:filename
+// ---------------------------------------------------------------------------
+app.get('/view/:filename', (c) => serveViewer(c, c.req.param('filename')));
+
 // ---------------------------------------------------------------------------
 // Serve Endpoint: GET /:filename
 // ---------------------------------------------------------------------------
 app.get('/:filename', async (c) => {
   const filename = c.req.param('filename');
+
+  // `?view` is a shortcut from an existing image link to the full-screen
+  // viewer. It answers with HTML and never reaches R2.
+  if (c.req.query('view') !== undefined) {
+    return serveViewer(c, filename);
+  }
 
   // A cold key reaches R2, so anonymous reads are throttled per client to keep
   // scraping from burning the Class B budget. Cached images never run this code,
@@ -432,10 +471,11 @@ app.get('/:filename', async (c) => {
   }
 
   // Accept the exact old key so URLs issued by the broken uploader still work.
-  const canonical = IMAGE_KEY_PATTERN.test(filename);
-  if (!canonical && !RETRY_IMAGE_KEY_PATTERN.test(filename) && !LEGACY_DOTLESS_IMAGE_KEY_PATTERN.test(filename)) {
+  if (!isValidImageKey(filename)) {
     return c.text('Not found', 404);
   }
+
+  const canonical = IMAGE_KEY_PATTERN.test(filename);
 
   try {
     const object = await c.env.IMAGES.get(filename);

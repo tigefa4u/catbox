@@ -1,0 +1,175 @@
+/* Catbox — full-screen image viewer.
+   The viewer keeps a dark canvas regardless of the site theme so the image
+   itself is never competing with page chrome. */
+
+:root {
+  --cb-viewer-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --cb-viewer-bg: #0b0d10;
+  --cb-viewer-fg: #f5f7fa;
+  --cb-viewer-muted: rgba(245, 247, 250, 0.72);
+  --cb-viewer-chrome: rgba(16, 19, 24, 0.72);
+  --cb-viewer-border: rgba(255, 255, 255, 0.16);
+  --cb-viewer-accent: #57a1b7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--cb-viewer-bg);
+  color: var(--cb-viewer-fg);
+  font-family: var(--cb-viewer-font);
+  overscroll-behavior: none;
+}
+
+.cb-viewer-stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--cb-viewer-bg);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.cb-viewer-stage:active {
+  cursor: grabbing;
+}
+
+.cb-viewer-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: center center;
+  will-change: transform;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+.cb-viewer-stage.is-zoomed .cb-viewer-image {
+  image-rendering: auto;
+}
+
+/* ------------------------------------------------------------------ chrome */
+
+.cb-viewer-bar,
+.cb-viewer-controls {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--cb-viewer-chrome);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 2;
+}
+
+.cb-viewer-bar {
+  top: 0;
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--cb-viewer-border);
+}
+
+.cb-viewer-controls {
+  bottom: 0;
+  justify-content: center;
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--cb-viewer-border);
+}
+
+.cb-viewer-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--cb-viewer-muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cb-viewer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--cb-viewer-border);
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cb-viewer-fg);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cb-viewer-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.cb-viewer-btn:focus-visible {
+  outline: 2px solid var(--cb-viewer-accent);
+  outline-offset: 2px;
+}
+
+.cb-viewer-btn:active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.cb-viewer-zoom {
+  min-width: 4.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cb-viewer-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+}
+
+.cb-viewer-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: var(--cb-viewer-chrome);
+  color: var(--cb-viewer-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.3s ease;
+  z-index: 1;
+}
+
+.cb-viewer-hint.is-hidden {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-viewer-hint {
+    transition: none;
+  }
+}

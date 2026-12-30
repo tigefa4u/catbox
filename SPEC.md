@@ -1,8 +1,8 @@
 # SPEC.md
 
 Technical contract for Catbox: an anonymous, permanent image host on Cloudflare
-Workers with R2 storage. Public surface is the upload API, the HTML uploader, and
-read-only image URLs. There are no accounts.
+Workers with R2 storage. Public surface is the upload API, the HTML uploader, the full-screen
+image viewer, and read-only image URLs. There are no accounts.
 
 ## Architecture
 
@@ -14,7 +14,9 @@ Browser (public/js/app.js)  CLI (cli/catbox)
                     Cloudflare Worker (Hono, src/index.ts)
                     ├── GET /            → themed uploader page
                     ├── POST /upload     → rate limit, parse, sniff, store
-                    └── GET /:filename   → R2 stream, logo fallback
+                    ├── GET /view/:key   → full-screen HTML viewer
+                    └── GET /:filename   → R2 stream, logo fallback (or the
+                                           viewer with ?view)
                           │
                     R2 bucket `catbox-images` (+ static assets binding)
 ```
@@ -24,9 +26,11 @@ Browser (public/js/app.js)  CLI (cli/catbox)
 | `src/index.ts` | Routing, security headers, rate limit, upload and serve handlers |
 | `src/image.ts` | Key formats, MIME/extension maps, byte-level format sniffing |
 | `src/format.ts` | HTML/Markdown escaping, copy-format builders |
-| `src/ui.ts` | Server-rendered HTML (home, upload result) |
+| `src/ui.ts` | Server-rendered HTML (home, viewer, upload result) |
 | `src/themes.ts` | Theme registry, SRI pins, cookie name |
 | `public/js/app.js` | Client queue, retries, copy, theme toggle |
+| `public/js/viewer.js` | Viewer pan, pinch/wheel zoom, double-tap zoom |
+| `public/css/viewer.css` | Dark viewer layout and controls |
 | `cli/catbox` | Folder/single-file uploader with retries |
 
 ## API
@@ -61,6 +65,18 @@ Browser (public/js/app.js)  CLI (cli/catbox)
   public, max-age=300`, `X-Robots-Tag: noindex`.
 - Anything else: `404` plain text.
 - Over the read limit: `429` plain text with `Retry-After: 60`.
+
+### `GET /view/:filename`
+
+- `filename` must match the same key regexes as `GET /:filename`; anything else
+  is `404` plain text.
+- Returns `200` `text/html` (the viewer, theme-free dark client) with
+  `Cache-Control: public, max-age=3600` and `X-Robots-Tag: noindex`. It never
+  reads R2; the page loads the image through `GET /:filename`.
+- CSP: `default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self';
+  base-uri 'none'; form-action 'self'; frame-ancestors 'none'`.
+- `GET /:filename?view` returns the same viewer HTML for a valid key and `404`
+  for an invalid one, without touching the limiter or R2.
 
 ### `GET /`
 
@@ -100,8 +116,10 @@ immutable.
 5. **Path validation is lexical.** The three key regexes above; R2 keys are used
    literally, so no normalisation step exists to bypass.
 6. **Headers.** `nosniff` and `Referrer-Policy: no-referrer` everywhere; HTML CSP
-   as above; `Cross-Origin-Resource-Policy: cross-origin` on images so third
-   parties can embed them.
+   as above (the viewer page loads only same-origin CSS, JS and image, with no
+   inline scripts); `Cross-Origin-Resource-Policy: cross-origin` on images so
+   third parties can embed them. The viewer's `filename` is validated with the
+   same key regexes and escaped before it enters the HTML.
 7. **Rate limiting** precedes the work it guards: `UPLOAD_RATE_LIMITER` (120/min)
    runs before parsing and R2 writes on `POST /upload`, `READ_RATE_LIMITER`
    (1200/min) before the R2 lookup on `GET /:filename`. Both key on

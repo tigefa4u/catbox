@@ -11,6 +11,7 @@ Catbox is a lightweight image-hosting service built with [Cloudflare Workers](ht
 - Copyable direct-link, Markdown, HTML, and BBCode formats.
 - One-click light/dark theme toggle: Classic (light) and Bootstrap (dark), following the browser preference on first visit.
 - Images stored in R2 and served with long-lived caching.
+- A full-screen viewer with pinch, wheel, double-tap, and button zoom that fits the image to the screen on mobile.
 - Missing image URLs return the bundled Catbox logo instead of a plain 404.
 - Open Graph and Twitter Card link previews with a Catbox logo image.
 - A JSON upload API with CORS enabled.
@@ -149,6 +150,14 @@ Upload attempts are subject to an approximate limit of 120 per minute per client
 | `GET` | `/` | Image upload interface. Use `?theme=classic`, `?theme=dark`, or `?theme=bootstrap` to select a theme, or `?theme=auto` to follow the browser preference. |
 | `POST` | `/upload` | Upload an image as multipart form data. |
 | `GET` | `/:filename` | Retrieve an uploaded image, or the Catbox logo when the key is missing. |
+| `GET` | `/view/:filename` | Full-screen image viewer with pan and zoom. |
+| `GET` | `/:filename?view` | Shortcut that opens the viewer for an existing image URL. |
+
+## Full-screen viewer
+
+Opening `/view/<key>` shows the image on a dark, edge-to-edge canvas sized to fill the screen, so small images are not stuck at their native size in a mobile browser. Pinch, double-tap, mouse wheel, and the bottom buttons zoom between 100% and 800%; drag to pan while zoomed, and press the percentage button to reset. The top bar links back to the uploader and to the raw original image.
+
+The viewer loads the image from the normal `/:filename` URL, so it works with every accepted key shape and still shows the Catbox fallback logo for a missing canonical key. From an existing image link, append `?view` to open the same viewer without changing the link you share.
 
 ## Default image
 

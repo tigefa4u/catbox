@@ -42,6 +42,15 @@ export const RETRY_IMAGE_KEY_PATTERN = /^[a-f0-9]{32}\.(png|jpg|gif|webp|avif|sv
 /** Exact format emitted by the missing-dot upload bug. Never used for new uploads. */
 export const LEGACY_DOTLESS_IMAGE_KEY_PATTERN = /^[a-z0-9]{11}(?:png|jpg|gif|webp|avif|svg)$/;
 
+/** Whether `filename` is one of the three accepted image key shapes. */
+export function isValidImageKey(filename: string): boolean {
+  return (
+    IMAGE_KEY_PATTERN.test(filename) ||
+    RETRY_IMAGE_KEY_PATTERN.test(filename) ||
+    LEGACY_DOTLESS_IMAGE_KEY_PATTERN.test(filename)
+  );
+}
+
 /** Build a storage key (`<id>.<ext>`) for an upload of the given format. */
 export function buildImageKey(id: string, format: ImageFormat): string {
   return `${id}.${FORMAT_EXTENSIONS[format]}`;

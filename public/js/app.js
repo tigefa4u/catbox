@@ -100,6 +100,15 @@
     };
   }
 
+  /* The viewer lives at /view/<key>; uploaded URLs stay the raw image. */
+  function viewerUrl(imageUrl) {
+    try {
+      return '/view' + new URL(imageUrl).pathname;
+    } catch (error) {
+      return imageUrl;
+    }
+  }
+
   function formatBytes(bytes) {
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KiB';
@@ -378,7 +387,7 @@
       el.status.textContent = 'Uploaded · ' + formatBytes(item.size);
       el.track.hidden = true;
       el.fill.style.width = '100%';
-      el.open.href = item.url;
+      el.open.href = viewerUrl(item.url);
       el.open.hidden = false;
       el.copy.hidden = false;
       el.remove.hidden = true;
